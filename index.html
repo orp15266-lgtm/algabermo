@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام الحجز والأرشيف - الجابر للنقل الدولي</title>
+  <!-- مكتبات الباركود والـ QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.net/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #0f172a;
+      color: #ffffff;
+      min-height: 100vh;
+      padding-bottom: 2rem;
+    }
+
+    header {
+      background-color: #1e293b;
+      padding: 0.8rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .logo {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #38bdf8;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+    }
+
+    .user-badge {
+      background-color: #0284c7;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+
+    .logout-btn {
+      color: #ef4444;
+      text-decoration: none;
+      font-size: 0.85rem;
+      padding: 4px 10px;
+      border: 1px solid #ef4444;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s;
+      background: transparent;
+    }
+
+    .logout-btn:hover { background-color: #ef4444; color: #fff; }
+
+    /* كروت الإحصائيات */
+    .stats-container {
+      max-width: 1300px;
+      margin: 1rem auto 0 auto;
+      padding: 0 1rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .stat-card {
+      background-color: #1e293b;
+      padding: 1rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .stat-card h3 { font-size: 0.8rem; color: #94a3b8; margin-bottom: 5px; }
+    .stat-card .value { font-size: 1.3rem; font-weight: bold; color: #38bdf8; }
+
+    .main-container {
+      max-width: 1300px;
+      margin: 1rem auto;
+      padding: 0 1rem;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 1.5rem;
+    }
+
+    .form-section {
+      background-color: #1e293b;
+      padding: 1.2rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      height: fit-content;
+    }
+
+    .form-section h2 {
+      color: #38bdf8;
+      font-size: 1rem;
+      margin-bottom: 0.8rem;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 0.4rem;
+    }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-group { margin-bottom: 0.6rem; }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 0.2rem;
+      color: #cbd5e1;
+      font-size: 0.75rem;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background-color: #0f172a;
+      color: #ffffff;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .form-group input:focus { border-color: #38bdf8; }
+
+    .btn-group { display: flex; gap: 8px; margin-top: 0.8rem; }
+
+    .print-btn {
+      flex: 2;
+      background-color: #0284c7;
+      color: white;
+      border: none;
+      padding: 9px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .print-btn:hover { background-color: #0369a1; }
+
+    .clear-btn {
+      flex: 1;
+      background-color: #475569;
+      color: white;
+      border: none;
+      padding: 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .preview-section {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow-x: auto;
+    }
+
+    .ticket-landscape {
+      width: 780px;
+      height: 310px;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 210px;
+      page-break-inside: avoid;
+    }
+
+    .main-ticket {
+      border-left: 2px dashed #94a3b8;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .t--bar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .company-name { font-size: 1.1rem; font-weight: bold; color: #fbbf24; }
+    .company-sub { font-size: 0.65rem; color: #cbd5e1; }
+    .ticket-badge { background-color: #dc2626; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: bold; }
+
+    .route-banner {
+      background-color: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+    }
+
+    .city-title { font-size: 0.65rem; color: #64748b; }
+    .city-val { font-size: 1.1rem; font-weight: bold; color: #0369a1; }
+
+    .ticket-body { padding: 10px 12px; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .grid-4 { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr; gap: 8px; }
+    .grid-5 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 8px; }
+
+    .data-box {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 5px 8px;
+    }
+
+    .data-lbl { font-size: 0.65rem; color: #64748b; display: block; }
+    .data-val { font-size: 0.85rem; font-weight: bold; color: #0f172a; }
+
+    .stub-section {
+      background-color: #f8fafc;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .stub-header { text-align: center; background: #1e293b; color: #fff; padding: 4px; border-radius: 4px; }
+    .stub-title { font-size: 0.75rem; font-weight: bold; color: #fbbf24; }
+
+    .stub-field { border-bottom: 1px dashed #cbd5e1; padding-bottom: 2px; }
+    .stub-lbl { font-size: 0.55rem; color: #64748b; }
+    .stub-val { font-size: 0.75rem; font-weight: bold; color: #0f172a; }
+
+    #qrcode { display: flex; justify-content: center; margin: 2px 0; }
+    .barcode-svg { max-width: 100%; height: 28px; }
+
+    .archive-section {
+      max-width: 1300px;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    .archive-card {
+      background-color: #1e293b;
+      padding: 1.2rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .archive-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 0.4rem;
+    }
+
+    .archive-header h2 { color: #38bdf8; font-size: 1rem; }
+
+    .search-box {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background-color: #0f172a;
+      color: #fff;
+      width: 220px;
+      font-size: 0.8rem;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: right; }
+    th, td { padding: 8px; border-bottom: 1px solid #334155; }
+    th { background-color: #0f172a; color: #38bdf8; }
+
+    .btn-action {
+      border: none;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      color: white;
+      margin-left: 3px;
+    }
+
+    .reprint-btn { background-color: #10b981; }
+    .edit-btn { background-color: #f59e0b; }
+    .delete-btn { background-color: #ef4444; }
+
+    /* لوحة إدارة الموظفين - للأدمن فقط */
+    .admin-only { display: none; }
+
+    @media print {
+      @page { size: landscape; margin: 0mm !important; }
+      html, body { width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: hidden !important; }
+      body * { visibility: hidden; }
+      header, .stats-container, .form-section, .archive-section { display: none !important; }
+      .main-container, .preview-section { display: block !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; }
+      .ticket-landscape, .ticket-landscape * { visibility: visible; }
+      .ticket-landscape { position: absolute; top: 0; left: 0; width: 100vw !important; height: 100vh !important; border: 1px solid #000; border-radius: 0; box-shadow: none; page-break-inside: avoid !important; }
+    }
+
+    /* شاشة تسجيل الدخول - نفس الصفحة */
+    #loginOverlay {
+      position: fixed; inset: 0; z-index: 99999;
+      display: flex; align-items: center; justify-content: center;
+      background: #0f172a; padding: 20px;
+    }
+    #loginCard {
+      width: min(420px, 100%); background: #1e293b; padding: 28px;
+      border-radius: 16px; border: 1px solid rgba(255,255,255,.1);
+      box-shadow: 0 20px 60px rgba(0,0,0,.45); text-align: right;
+    }
+    #loginCard h1 { color:#38bdf8; font-size:1.35rem; margin-bottom:8px; }
+    #loginCard p { color:#94a3b8; font-size:.82rem; margin-bottom:20px; }
+    #loginCard label { display:block; color:#cbd5e1; font-size:.8rem; margin:10px 0 5px; }
+    #loginCard input { width:100%; padding:11px 12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; outline:none; }
+    #loginCard input:focus { border-color:#38bdf8; }
+    #loginBtn { width:100%; margin-top:16px; padding:11px; border:0; border-radius:8px; background:#0284c7; color:#fff; font-weight:bold; cursor:pointer; }
+    #loginBtn:disabled { opacity:.65; cursor:wait; }
+    #loginError { min-height:20px; margin-top:10px; color:#fca5a5; font-size:.78rem; }
+    #appShell { display:none; }
+    body.authenticated #appShell { display:block; }
+    body.authenticated #loginOverlay { display:none; }
+    .admin-only { display:none; }
+    .admin-action-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+    .danger-wide { background:#b91c1c; color:#fff; border:0; border-radius:6px; padding:8px 12px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div id="loginOverlay">
+    <div id="loginCard">
+      <h1>الجابر للنقل الدولي والسياحة</h1>
+      <p>تسجيل الدخول إلى نظام الحجز والأرشيف</p>
+      <label for="loginUsername">اسم المستخدم</label>
+      <input id="loginUsername" type="text" autocomplete="username" placeholder="أدخل اسم المستخدم">
+      <label for="loginPassword">كلمة المرور</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور">
+      <button id="loginBtn" onclick="login()">دخول</button>
+      <div id="loginError"></div>
+    </div>
+  </div>
+  <div id="appShell">
+<header>
+    <div class="logo" style="display: flex; align-items: center; gap: 10px;">
+      <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEh8VERgeHi9jR0BNY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAA4ADgDASIAAhEBAxEB/8QAGQABAQEBAQEAAAAAAAAAAAAAAAUEAwEC/8QAKBAAAgEDAwEIAwAAAAAAAAAAAAECEQMEEiExBRNBUWFxgaHRInLB/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAP/xAAYEQEBAQEBAAAAAAAAAAAAAAAAARECA//aAAwDAQACEQAEAGA/AP2444AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGp6Oa/aK55X5I/s0/s04O3Ld/P/M/sfj3Iat7+a66861L31P3/AI32788+2N/A/f4323A5432/m/1q/B0/H2x14P23/s9x005Xrf8AM06/x/S5/r/Ovy169L38/S3e433x059a433842104//Z" alt="شعار الجابر" style="height: 40px; width: auto; object-fit: contain;">
+      <span>الجابر للنقل الدولي والسياحة</span>
+    </div>
+    <div class="user-info">
+      <span>مرحباً: <b id="current_user_name">---</b></span>
+      <span class="user-badge" id="current_user_role">---</span>
+      <button class="logout-btn" onclick="logout()">خروج 🚪</button>
+    </div>
+  </header>
+  <!-- كروت الإحصائيات -->
+  <div class="stats-container admin-only" id="adminStats">
+    <div class="stat-card">
+      <h3>إجمالي التذاكر الصادرة</h3>
+      <div class="value" id="stat_total_tickets">0</div>
+    </div>
+    <div class="stat-card">
+      <h3>إجمالي المبيعات (المالية)</h3>
+      <div class="value" id="stat_total_sales">0 SAR</div>
+    </div>
+    <div class="stat-card">
+      <h3>المكاتب والوكلاء النشطون</h3>
+      <div class="value" id="stat_active_agents">0</div>
+    </div>
+  </div>
+
+  <div class="main-container">
+
+    <!-- نموذج البيانات -->
+    <div class="form-section">
+      <h2 id="form_title">إصدار تذكرة جديدة</h2>
+      
+      <div class="form-group">
+        <label>اسم المسافر الرباعي:</label>
+        <input type="text" id="passengerName" placeholder="أدخل اسم المسافر..." oninput="updateTicket()">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>رقم الجواز/الهوية:</label>
+          <input type="text" id="passportNum" placeholder="أدخل الرقم..." oninput="updateTicket()">
+        </div>
+        <div class="form-group">
+          <label>الجنسية:</label>
+          <input type="text" id="nationality" value="يمني" oninput="updateTicket()">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>من (المغادرة):</label>
+          <input type="text" id="fromCity" value="صنعاء" oninput="updateTicket()">
+        </div>
+        <div class="form-group">
+          <label>إلى (الوصول):</label>
+          <input type="text" id="toCity" value="الرياض" oninput="updateTicket()">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>تاريخ الرحلة:</label>
+          <input type="date" id="travelDate" onchange="updateTicket()">
+        </div>
+        <div class="form-group">
+          <label>سعر التذكرة:</label>
+          <input type="text" id="ticketPrice" placeholder="مثال: 350 SAR" oninput="updateTicket()">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>رقم الهاتف:</label>
+          <input type="text" id="phoneNum" placeholder="77XXXXXXX" oninput="updateTicket()">
+        </div>
+        <div class="form-group">
+          <label>الوكيل / المكتب:</label>
+          <input type="text" id="agentName" placeholder="اسم الفرع..." oninput="updateTicket()">
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="print-btn" id="saveBtn" onclick="processAndPrint()">🖨️ طباعة وحفظ</button>
+        <button class="clear-btn" onclick="resetForm()">تفريغ</button>
+      </div>
+    </div>
+
+    <!-- المعاينة -->
+    <div class="preview-section">
+      <div class="ticket-landscape">
+        <div class="main-ticket">
+        <div class="t-header-bar">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEh8VERgeHi9jR0BNY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAA4ADgDASIAAhEBAxEB/8QAGQABAQEBAQEAAAAAAAAAAAAAAAUEAwEC/8QAKBAAAgEDAwEIAwAAAAAAAAAAAAECEQMEEiExBRNBUWFxgaHRInLB/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAP/xAAYEQEBAQEBAAAAAAAAAAAAAAAAARECA//aAAwDAQACEQAEAGA/AP2444AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGp6Oa/aK55X5I/s0/s04O3Ld/P/M/sfj3Iat7+a66861L31P3/AI32788+2N/A/f4323A5432/m/1q/B0/H2x14P23/s9x005Xrf8 AM06/x/S5/r/Ovy169L38/S3e433x059a433842104//Z" alt="شعار الجابر" style="height: 42px; width: auto; background: rgba(255,255,255,0.15); padding: 2px; border-radius: 4px;">
+              <div>
+                <div class="company-name">الجابر للنقل الدولي والسياحة</div>
+                <div class="company-sub">Al-Jaber International Transport & Tourism</div>
+              </div>
+            </div>
+            <div style="text-align: left;">
+              <span class="ticket-badge">تذكرة سفر مؤكدة</span>
+              <div style="font-size: 0.60rem; color: #cbd5e1; margin-top: 1px;">Ticket #: <b id="lbl_ticket_id">TK-000000</b></div>
+            </div>
+          </div>
+
+          <div class="route-banner">
+            <div>
+              <div class="city-title">محطة المغادرة / From</div>
+              <div class="city-val" id="lbl_from">صنعاء</div>
+            </div>
+            <div style="font-size: 0.8rem; color: #f59e0b; font-weight: bold;">🚌 VIP</div>
+            <div>
+              <div class="city-title">محطة الوصول / To</div>
+              <div class="city-val" id="lbl_to">الرياض</div>
+            </div>
+          </div>
+
+          <div class="ticket-body">
+            <div class="grid-4">
+              <div class="data-box"><span class="data-lbl">اسم المسافر / Passenger Name</span><span class="data-val" id="lbl_name">---</span></div>
+              <div class="data-box"><span class="data-lbl">الهوية/الجواز ID</span><span class="data-val" id="lbl_passport">---</span></div>
+              <div class="data-box"><span class="data-lbl">الجنسية</span><span class="data-val" id="lbl_nat">يمني</span></div>
+              <div class="data-box"><span class="data-lbl">رقم الهاتف</span><span class="data-val" id="lbl_phone">---</span></div>
+            </div>
+
+            <div class="grid-5">
+              <div class="data-box"><span class="data-lbl">تاريخ الرحلة</span><span class="data-val" id="lbl_travel_date" style="color: #b91c1c;">--/--/----</span></div>
+              <div class="data-box"><span class="data-lbl">وقت الحضور</span><span class="data-val">08:00 صباحاً</span></div>
+              <div class="data-box"><span class="data-lbl">وقت المغادرة</span><span class="data-val">10:00 صباحاً</span></div>
+              <div class="data-box"><span class="data-lbl">الوكيل</span><span class="data-val" id="lbl_agent">---</span></div>
+              <div class="data-box"><span class="data-lbl">الأجرة</span><span class="data-val" id="lbl_price" style="color:#15803d;">---</span></div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 5px;">
+              <svg id="main_barcode" class="barcode-svg"></svg>
+              <div style="font-size: 0.65rem; color: #166534; background: #dcfce7; padding: 3px 8px; border-radius: 4px; font-weight: bold;">
+                ✓ حالة الحجز: مدفوع (Paid)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stub-section">
+          <div class="stub-header">
+            <div class="stub-title">كوبون الركوب</div>
+            <div style="font-size: 0.55rem; color: #cbd5e1;">BOARDING STUB</div>
+          </div>
+
+          <div id="qrcode"></div>
+
+          <div class="stub-field"><div class="stub-lbl">اسم المسافر</div><div class="stub-val" id="stub_name">---</div></div>
+          <div class="stub-field"><div class="stub-lbl">المسار</div><div class="stub-val" id="stub_route" style="color: #0369a1;">صنعاء ⬅ الرياض</div></div>
+          <div class="stub-field"><div class="stub-lbl">الحضور - الانطلاق</div><div class="stub-val">08:00 ص - 10:00 ص</div></div>
+          <div class="stub-field"><div class="stub-lbl">التاريخ</div><div class="stub-val" id="stub_date">--/--/----</div></div>
+
+          <div style="text-align: center; margin-top: 2px;">
+            <svg id="stub_barcode" class="barcode-svg"></svg>
+            <div style="font-size: 0.5rem; color: #94a3b8; margin-top: 1px;">✂ قَص هنا عند الصعود</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- الأرشيف والإدارة -->
+  <div class="archive-section">
+
+    <!-- قسم خاصة بالأدمن: إضافة وإدارة الموظفين -->
+    <div class="archive-card admin-only" id="adminUserSection">
+      <div class="archive-header">
+        <h2>إدارة المستخدمين والموظفين (خاصة بالأدمن أحمد الوحيشي) 👥</h2>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 1rem;">
+        <input type="text" id="new_fullname" class="search-box" style="width:100%" placeholder="اسم الموظف الثلاثي">
+        <input type="text" id="new_username" class="search-box" style="width:100%" placeholder="اسم المستخدم للدخول">
+        <input type="password" id="new_password" class="search-box" style="width:100%" placeholder="كلمة المرور">
+        <input type="text" id="new_branch" class="search-box" style="width:100%" placeholder="اسم الفرع/المكتب">
+        <button class="btn-action reprint-btn" style="padding:8px;" onclick="addNewUser()">+ إضافة موظف جديد</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>الاسم</th>
+            <th>اسم المستخدم</th>
+            <th>كلمة المرور</th>
+            <th>الفرع/المكتب</th>
+            <th>الصلاحية</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="usersTableBody"></tbody>
+      </table>
+    </div>
+    
+    <!-- أرشيف التذاكر -->
+    <div class="archive-card">
+      <div class="archive-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2>أرشيف التذاكر الصادرة</h2>
+          <span id="archiveScope" style="font-size:.72rem;color:#94a3b8;"></span>
+        </div>
+        <div class="admin-action-bar" id="adminTicketTools">
+          <button class="danger-wide" onclick="deleteAllTickets()">🗑️ حذف جميع التذاكر</button>
+          <button class="btn-action edit-btn" style="padding:8px 12px;" onclick="resetReports()">♻️ تصفير التقارير</button>
+        </div>
+        <input type="text" id="searchArchive" class="search-box" placeholder="بحث باسم، جواز، أو فرع..." oninput="renderArchive()">
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>اسم المسافر</th>
+            <th>رقم الجواز</th>
+            <th>المسار</th>
+            <th>المكتب/الفرع</th>
+            <th>تم بواسطة الموظف</th>
+            <th>تاريخ الإصدار والطباعة</th>
+            <th>السعر</th>
+            <th>الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="archiveTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- تقرير مبيعات المكاتب - للأدمن فقط -->
+    <div class="archive-card admin-only" id="reportsSection">
+      <div class="archive-header">
+        <h2>تقرير مبيعات المكاتب والوكلاء (من باع ومن لم يبع)</h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>اسم المكتب / الفرع</th>
+            <th>عدد التذاكر المبيعة</th>
+            <th>إجمالي مبالغ المبيعات</th>
+            <th>حالة النشاط</th>
+          </tr>
+        </thead>
+        <tbody id="agentReportTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- سجل الحركات والتعديلات (Log) - للأدمن فقط -->
+    <div class="archive-card admin-only" id="logsSection">
+      <div class="archive-header">
+        <h2>سجل التعديلات والعمليات والتتبع التفصيلي (Audit Log) 📝</h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>الوقت والتاريخ</th>
+            <th>الموظف/المستخدم</th>
+            <th>نوع الحركة</th>
+            <th>التفاصيل الكاملة للتعديل/الإجراء</th>
+          </tr>
+        </thead>
+        <tbody id="logTableBody"></tbody>
+      </table>
+    </div>
+
+  </div>
+
+  </div>
+
+  <script>
+    const API = '/.netlify/functions/api';
+    const TOKEN_KEY = 'aljaber_auth_token';
+    let currentUser = null;
+    let ticketsArchive = [];
+    let auditLog = [];
+    let usersList = [];
+    let reportResetAt = null;
+    let editingTicketId = null;
+
+    function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+    function setToken(token) { if (token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); }
+
+    async function api(action, options = {}) {
+      const url = `${API}?action=${encodeURIComponent(action)}${options.query ? '&' + options.query : ''}`;
+      const headers = { 'Content-Type': 'application/json' };
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      let response;
+      try {
+        response = await fetch(url, { method: options.method || 'GET', headers, body: options.body ? JSON.stringify(options.body) : undefined });
+      } catch (networkError) {
+        throw new Error('تعذر الاتصال بوظيفة الخادم. تأكد أن Netlify نشر مجلد netlify/functions وأن الموقع يعمل عبر HTTPS.');
+      }
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) throw new Error(data.message || `خطأ بالخادم (${response.status})`);
+      return data;
+    }
+
+    function showLoginError(message) { document.getElementById('loginError').textContent = message || ''; }
+
+    async function login() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const btn = document.getElementById('loginBtn');
+      showLoginError('');
+      if (!username || !password) { showLoginError('يرجى إدخال اسم المستخدم وكلمة المرور.'); return; }
+      btn.disabled = true;
+      btn.textContent = 'جارٍ تسجيل الدخول...';
+      try {
+        const data = await api('login', { method: 'POST', body: { username, password } });
+        setToken(data.token);
+        currentUser = data.user;
+        try {
+          await loadData();
+        } catch (loadError) {
+          setToken('');
+          currentUser = null;
+          throw new Error('تم قبول تسجيل الدخول، لكن تعذر تحميل بيانات النظام من التخزين السحابي: ' + loadError.message);
+        }
+        enterApp();
+      } catch (error) {
+        console.error(error);
+        showLoginError(error.message || 'حدث خطأ في الاتصال بالخادم.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'دخول';
+      }
+    }
+
+    async function tryExistingSession() {
+      if (!getToken()) return false;
+      try {
+        const data = await api('me');
+        currentUser = data.user;
+        await loadData();
+        enterApp();
+        return true;
+      } catch (_) {
+        setToken('');
+        return false;
+      }
+    }
+
+    async function loadData() {
+      const data = await api('bootstrap');
+      ticketsArchive = Array.isArray(data.tickets) ? data.tickets : [];
+      reportResetAt = data.settings?.reportResetAt || null;
+      usersList = Array.isArray(data.users) ? data.users : [];
+      auditLog = Array.isArray(data.logs) ? data.logs : [];
+    }
+
+    function enterApp() {
+      document.body.classList.add('authenticated');
+      document.getElementById('current_user_name').innerText = currentUser.name;
+      document.getElementById('current_user_role').innerText = currentUser.role === 'admin' ? 'مدير النظام (أدمن)' : 'موظف/مكتب';
+      const isAdmin = currentUser.role === 'admin';
+      document.querySelectorAll('.admin-only').forEach(el => { el.style.display = isAdmin ? (el.id === 'adminStats' ? 'grid' : 'block') : 'none'; });
+      if (!isAdmin) document.getElementById('agentName').value = currentUser.branch || currentUser.name;
+      document.getElementById('archiveScope').textContent = isAdmin ? 'عرض جميع التذاكر' : 'تذاكرك فقط';
+      const adminBar = document.getElementById('adminTicketTools');
+      if (adminBar) adminBar.style.display = isAdmin ? 'flex' : 'none';
+      updateTicket(); renderArchive(); renderUsers(); renderLogs(); renderStatsAndReports();
+    }
+
+    async function logout() {
+      setToken(''); currentUser = null; document.body.classList.remove('authenticated');
+      document.getElementById('loginPassword').value = '';
+      document.getElementById('loginUsername').value = '';
+      showLoginError('');
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('travelDate').value = today;
+
+    function getCurrentDateTime() {
+      const now = new Date();
+      return now.toLocaleDateString('ar-EG') + ' ' + now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function updateTicket() {
+      const name = document.getElementById('passengerName').value || '---';
+      const passport = document.getElementById('passportNum').value || '---';
+      const nationality = document.getElementById('nationality').value || 'يمني';
+      const from = document.getElementById('fromCity').value || 'صنعاء';
+      const to = document.getElementById('toCity').value || 'الرياض';
+      const travelDate = document.getElementById('travelDate').value || today;
+      const price = document.getElementById('ticketPrice').value || '---';
+      const phone = document.getElementById('phoneNum').value || '---';
+      const agent = document.getElementById('agentName').value || '---';
+
+      document.getElementById('lbl_name').innerText = name;
+      document.getElementById('lbl_passport').innerText = passport;
+      document.getElementById('lbl_nat').innerText = nationality;
+      document.getElementById('lbl_from').innerText = from;
+      document.getElementById('lbl_to').innerText = to;
+      document.getElementById('lbl_travel_date').innerText = travelDate;
+      document.getElementById('lbl_price').innerText = price;
+      document.getElementById('lbl_phone').innerText = phone;
+      document.getElementById('lbl_agent').innerText = agent;
+      document.getElementById('stub_name').innerText = name;
+      document.getElementById('stub_route').innerText = `${from} ⬅ ${to}`;
+      document.getElementById('stub_date').innerText = travelDate;
+      const codeData = passport !== '---' ? passport : '00000000';
+      document.getElementById('lbl_ticket_id').innerText = `TK-${codeData}`;
+      if (window.JsBarcode) {
+        JsBarcode('#main_barcode', codeData, { format: 'CODE128', lineColor: '#000', width: 1.1, height: 26, displayValue: true, fontSize: 8 });
+        JsBarcode('#stub_barcode', codeData, { format: 'CODE128', lineColor: '#000', width: 0.9, height: 20, displayValue: false });
+      }
+      const qrContainer = document.getElementById('qrcode'); qrContainer.innerHTML = '';
+      if (window.QRCode) new QRCode(qrContainer, { text: `الاسم: ${name}\nالجواز: ${passport}\nالمسار: ${from}-${to}\nالتاريخ: ${travelDate}\nالحضور: 08:00ص`, width: 52, height: 52, colorDark:'#000000', colorLight:'#ffffff' });
+    }
+
+    function resetForm() {
+      document.getElementById('passengerName').value = '';
+      document.getElementById('passportNum').value = '';
+      document.getElementById('nationality').value = 'يمني';
+      document.getElementById('fromCity').value = 'صنعاء';
+      document.getElementById('toCity').value = 'الرياض';
+      document.getElementById('travelDate').value = today;
+      document.getElementById('ticketPrice').value = '';
+      document.getElementById('phoneNum').value = '';
+      document.getElementById('agentName').value = currentUser?.role !== 'admin' ? (currentUser?.branch || currentUser?.name || '') : '';
+      editingTicketId = null;
+      document.getElementById('form_title').innerText = 'إصدار تذكرة جديدة';
+      document.getElementById('saveBtn').innerText = '🖨️ طباعة وحفظ';
+      updateTicket();
+    }
+
+    async function processAndPrint() {
+      if (!currentUser) return;
+      const ticket = {
+        name: document.getElementById('passengerName').value.trim(),
+        passport: document.getElementById('passportNum').value.trim(),
+        nationality: document.getElementById('nationality').value.trim() || 'يمني',
+        from: document.getElementById('fromCity').value.trim() || 'صنعاء',
+        to: document.getElementById('toCity').value.trim() || 'الرياض',
+        travelDate: document.getElementById('travelDate').value || today,
+        price: document.getElementById('ticketPrice').value.trim() || '0',
+        phone: document.getElementById('phoneNum').value.trim() || '---',
+        agent: document.getElementById('agentName').value.trim() || currentUser.branch || 'المكتب الرئيسي'
+      };
+      if (!ticket.name || !ticket.passport) { alert('يرجى إدخال اسم المسافر ورقم الجواز على الأقل لقطع التذكرة!'); return; }
+      const btn = document.getElementById('saveBtn'); btn.disabled = true;
+      try {
+        if (editingTicketId) {
+          const data = await api('ticket', { method:'PUT', body:{ id: editingTicketId, ticket } });
+          const index = ticketsArchive.findIndex(t => Number(t.id) === Number(editingTicketId));
+          if (index >= 0) ticketsArchive[index] = data.ticket;
+          editingTicketId = null;
+          document.getElementById('form_title').innerText = 'إصدار تذكرة جديدة';
+          document.getElementById('saveBtn').innerText = '🖨️ طباعة وحفظ';
+        } else {
+          const data = await api('ticket', { method:'POST', body:{ ticket } });
+          ticketsArchive.unshift(data.ticket);
+        }
+        renderArchive(); renderStatsAndReports(); updateTicket(); window.print();
+      } catch (error) { alert(error.message || 'تعذر حفظ التذكرة.'); }
+      finally { btn.disabled = false; }
+    }
+
+    function editTicket(id) {
+      const ticket = ticketsArchive.find(item => Number(item.id) === Number(id));
+      if (!ticket) return;
+      editingTicketId = ticket.id;
+      document.getElementById('passengerName').value = ticket.name || '';
+      document.getElementById('passportNum').value = ticket.passport || '';
+      document.getElementById('nationality').value = ticket.nationality || 'يمني';
+      document.getElementById('fromCity').value = ticket.from || 'صنعاء';
+      document.getElementById('toCity').value = ticket.to || 'الرياض';
+      document.getElementById('travelDate').value = ticket.travelDate || today;
+      document.getElementById('ticketPrice').value = ticket.price || '';
+      document.getElementById('phoneNum').value = ticket.phone || '';
+      document.getElementById('agentName').value = ticket.agent || currentUser.branch || '';
+      document.getElementById('form_title').innerText = 'تعديل بيانات التذكرة الحاليّة ✏️';
+      document.getElementById('saveBtn').innerText = '💾 حفظ التعديلات والطباعة';
+      updateTicket(); window.scrollTo({ top:0, behavior:'smooth' });
+    }
+
+    function loadAndPrint(id) { editTicket(id); setTimeout(() => window.print(), 250); }
+
+    async function deleteTicket(id) {
+      const ticket = ticketsArchive.find(t => Number(t.id) === Number(id));
+      if (!ticket || !confirm('هل تريد حذف هذه التذكرة؟')) return;
+      try {
+        await api('ticket', { method:'DELETE', query:`id=${encodeURIComponent(id)}` });
+        ticketsArchive = ticketsArchive.filter(t => Number(t.id) !== Number(id));
+        renderArchive(); renderStatsAndReports();
+      } catch (error) { alert(error.message || 'تعذر حذف التذكرة.'); }
+    }
+
+    async function deleteAllTickets() {
+      if (currentUser?.role !== 'admin') return;
+      if (!ticketsArchive.length) { alert('لا توجد تذاكر لحذفها.'); return; }
+      if (!confirm('سيتم حذف جميع التذاكر من النظام لجميع الموظفين. هل أنت متأكد؟')) return;
+      try { await api('tickets_all', { method:'DELETE' }); ticketsArchive=[]; renderArchive(); renderStatsAndReports(); alert('تم حذف جميع التذاكر بنجاح.'); }
+      catch (error) { alert(error.message || 'تعذر حذف جميع التذاكر.'); }
+    }
+
+    async function resetReports() {
+      if (currentUser?.role !== 'admin') return;
+      if (!confirm('سيتم تصفير التقارير والإحصائيات مع الاحتفاظ بالتذاكر في الأرشيف. هل تريد المتابعة؟')) return;
+      try { const data=await api('reset_reports',{method:'POST'}); reportResetAt=data.settings.reportResetAt; renderStatsAndReports(); alert('تم تصفير التقارير.'); }
+      catch(error){ alert(error.message || 'تعذر تصفير التقارير.'); }
+    }
+
+    async function addNewUser() {
+      const name=document.getElementById('new_fullname').value.trim();
+      const username=document.getElementById('new_username').value.trim();
+      const password=document.getElementById('new_password').value.trim();
+      const branch=document.getElementById('new_branch').value.trim() || 'فرع جديد';
+      if(!name||!username||!password){alert('يرجى ملء جميع بيانات الموظف.');return;}
+      try{
+        await api('user',{method:'POST',body:{name,username,password,branch}});
+        document.getElementById('new_fullname').value=''; document.getElementById('new_username').value=''; document.getElementById('new_password').value=''; document.getElementById('new_branch').value='';
+        await loadData(); renderUsers(); renderStatsAndReports(); alert('تمت إضافة الموظف بنجاح.');
+      }catch(error){alert(error.message || 'تعذر إضافة الموظف.');}
+    }
+
+    async function deleteUser(id) {
+      if(!confirm('هل تريد حذف حساب هذا الموظف؟')) return;
+      try{await api('user',{method:'DELETE',query:`id=${encodeURIComponent(id)}`}); usersList=usersList.filter(u=>Number(u.id)!==Number(id)); renderUsers(); renderStatsAndReports();}
+      catch(error){alert(error.message || 'تعذر حذف الموظف.');}
+    }
+
+    function renderUsers() {
+      const tbody=document.getElementById('usersTableBody'); if(!tbody)return; tbody.innerHTML='';
+      usersList.forEach((u,idx)=>{tbody.innerHTML+=`<tr><td>${idx+1}</td><td><b>${escapeHtml(u.name)}</b></td><td><span style="color:#38bdf8;">${escapeHtml(u.username)}</span></td><td><code>${u.passwordMasked||'••••••'}</code></td><td>${escapeHtml(u.branch||'---')}</td><td><span class="user-badge" style="background:${u.role==='admin'?'#dc2626':'#0284c7'}">${u.role==='admin'?'أدمن':'موظف/مكتب'}</span></td><td>${u.role==='admin'?'حساب رئيسي':`<button class="btn-action delete-btn" onclick="deleteUser(${Number(u.id)})">حذف ❌</button>`}</td></tr>`;});
+    }
+
+    function renderArchive() {
+      const tbody=document.getElementById('archiveTableBody'); const search=(document.getElementById('searchArchive').value||'').toLowerCase(); tbody.innerHTML='';
+      const filtered=ticketsArchive.filter(item=>String(item.name||'').toLowerCase().includes(search)||String(item.passport||'').toLowerCase().includes(search)||String(item.agent||'').toLowerCase().includes(search));
+      if(!filtered.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;color:#94a3b8;">لا توجد تذاكر محفوظة حالياً</td></tr>';return;}
+      filtered.forEach((ticket,index)=>{tbody.innerHTML+=`<tr><td>${index+1}</td><td><b>${escapeHtml(ticket.name)}</b></td><td>${escapeHtml(ticket.passport)}</td><td>${escapeHtml(ticket.from)} ⬅ ${escapeHtml(ticket.to)}</td><td><span style="color:#fbbf24;font-weight:bold;">${escapeHtml(ticket.agent||'المكتب الرئيسي')}</span></td><td><span style="color:#38bdf8;">${escapeHtml(ticket.createdBy||'الأدمن')}</span></td><td><span style="font-size:.75rem;color:#cbd5e1;">${escapeHtml(ticket.printDate||'---')}</span></td><td><span style="color:#10b981;font-weight:bold;">${escapeHtml(ticket.price||'0')}</span></td><td><button class="btn-action edit-btn" onclick="editTicket(${Number(ticket.id)})">تعديل ✏️</button><button class="btn-action reprint-btn" onclick="loadAndPrint(${Number(ticket.id)})">طباعة 🖨️</button><button class="btn-action delete-btn" onclick="deleteTicket(${Number(ticket.id)})">حذف ❌</button></td></tr>`;});
+    }
+
+    function renderLogs(){const tbody=document.getElementById('logTableBody');if(!tbody)return;tbody.innerHTML='';if(!auditLog.length){tbody.innerHTML='<tr><td colspan="4" style="text-align:center;color:#94a3b8;">لا توجد حركات مسجلة حتى الآن</td></tr>';return;}auditLog.forEach(log=>{tbody.innerHTML+=`<tr><td><span style="font-size:.75rem;color:#94a3b8;">${escapeHtml(log.timestamp)}</span></td><td><b style="color:#38bdf8;">${escapeHtml(log.user)}</b></td><td><span style="color:#fbbf24;font-weight:bold;">${escapeHtml(log.action)}</span></td><td>${escapeHtml(log.details)}</td></tr>`;});}
+
+    function renderStatsAndReports(){
+      if(currentUser?.role!=='admin')return;
+      const cutoff=reportResetAt?new Date(reportResetAt).getTime():0;
+      const reportTickets=ticketsArchive.filter(t=>!cutoff||new Date(t.createdAt||0).getTime()>cutoff);
+      document.getElementById('stat_total_tickets').innerText=reportTickets.length;
+      let totalSales=0, agentSalesMap={};
+      reportTickets.forEach(t=>{const priceNum=parseFloat(String(t.price||'').replace(/[^0-9.]/g,''))||0;totalSales+=priceNum;const a=t.agent||'المكتب الرئيسي';if(!agentSalesMap[a])agentSalesMap[a]={count:0,total:0};agentSalesMap[a].count++;agentSalesMap[a].total+=priceNum;});
+      document.getElementById('stat_total_sales').innerText=totalSales.toLocaleString()+' SAR';
+      document.getElementById('stat_active_agents').innerText=Object.keys(agentSalesMap).length;
+      const reportTbody=document.getElementById('agentReportTableBody');if(!reportTbody)return;reportTbody.innerHTML='';let allAgents=new Set();usersList.forEach(u=>{if(u.branch)allAgents.add(u.branch);});Object.keys(agentSalesMap).forEach(a=>allAgents.add(a));if(!allAgents.size)allAgents.add('المكتب الرئيسي');allAgents.forEach(agent=>{const data=agentSalesMap[agent]||{count:0,total:0};const active=data.count>0;reportTbody.innerHTML+=`<tr><td><b>${escapeHtml(agent)}</b></td><td>${data.count} تذكرة</td><td><b style="color:#10b981;">${data.total.toLocaleString()} SAR</b></td><td><span style="padding:2px 6px;border-radius:4px;font-size:.75rem;font-weight:bold;background:${active?'#166534':'#991b1b'};color:white;">${active?'نشط (باع)':'غير نشط (لم يبع)'}</span></td></tr>`;});
+    }
+
+    function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]));}
+
+    document.getElementById('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+    document.getElementById('loginUsername').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginPassword').focus();});
+    tryExistingSession();
+  </script>
+</body>
+</html>
